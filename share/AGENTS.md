@@ -61,7 +61,7 @@ idempotent. Look at `/opt/box/modules/*.sh` for real examples.
 
 ## How the machine is laid out
 
-- **`/opt/box`**: box itself, a git checkout updated by `box update`. Don't edit it; anything changed there gets overwritten.
+- **`/opt/box`**: box itself, a release replaced by `box update`. Don't edit it; anything changed there gets overwritten.
 - **`/etc/box/box.conf`**: the settings. **`/etc/box/modules/`**: the owner's own modules.
 - **Users and tools**: `BOX_USER` owns the dev environment. Languages come from mise (`~/.config/mise/config.toml`, with shims in `~/.local/share/mise/shims`). Claude Code lives in `~/.local/bin` and OpenCode in `~/.opencode/bin`. npm-based agents are installed as `npm:` mise tools.
 - **Docker**: Docker Engine plus compose. `BOX_USER` is in the `docker` group.

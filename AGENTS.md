@@ -28,7 +28,8 @@ ships **to boxes** is `share/AGENTS.md`.)
 
 | Path | What |
 |---|---|
-| `install.sh` | curl entry point: installs to `/opt/box`, writes `/etc/box/box.conf`, runs `box apply` |
+| `install.sh` | curl entry point: POSIX sh; checks and installs the latest release to `/opt/box`, writes `/etc/box/box.conf`, runs `box apply` |
+| `VERSION`, `scripts/release.sh` | the release version, and the script that builds a release (see `docs/releasing.md`) |
 | `bin/box` | the CLI (`status`, `apply`, `add`, `remove`, `config`, `snapshot`, `update`) |
 | `lib/common.sh` | helpers shared by everything; no side effects when sourced |
 | `core/NN-name.sh` | always-on steps, run in numeric order |
@@ -59,7 +60,7 @@ New config keys:
 ## Checks
 
 ```bash
-shellcheck -x bin/box install.sh lib/*.sh core/*.sh modules/*.sh test/*.sh test/vm/*.sh
+shellcheck -x bin/box install.sh lib/*.sh core/*.sh modules/*.sh scripts/*.sh test/*.sh test/vm/*.sh
 test/smoke.sh ubuntu:26.04     # also: debian:13, ubuntu:24.04 (needs Docker, ~5 min)
 test/vm.sh ubuntu-26.04        # also: debian-13, ubuntu-24.04 (needs Docker + /dev/kvm)
 ```
@@ -70,7 +71,8 @@ network or boot also need `test/vm.sh`: containers skip all of those.
 
 ## Style
 
-- Bash only. No dependencies beyond what `10-system.sh` installs.
+- Bash only, except `install.sh`, which is POSIX sh so that `curl … | sh` works.
+  No dependencies beyond what `10-system.sh` installs.
 - Quote everything. Use `[[ ]]` and `local`.
 - Keep apt and installer output quiet. Report results with `ok` and `warn`,
   and fail with `die`.

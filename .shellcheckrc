@@ -1,4 +1,4 @@
-# Run from the repo root: shellcheck -x bin/box install.sh lib/*.sh core/*.sh modules/*.sh test/*.sh
+# Run from the repo root: shellcheck -x bin/box install.sh lib/*.sh core/*.sh modules/*.sh scripts/*.sh test/*.sh
 external-sources=true
 shell=bash
 # Core steps and modules share variables through lib/common.sh and box.conf.

@@ -3,8 +3,11 @@
 # module; never executed directly. Keep this file free of side effects
 # other than defining variables and functions.
 
-BOX_VERSION="0.1.0"
 BOX_ROOT="${BOX_ROOT:-/opt/box}"
+# The release version (VERSION is checked against the git tag when a release
+# is built). A git checkout of box says so, since it may be past that release.
+BOX_VERSION="$(cat "$BOX_ROOT/VERSION" 2>/dev/null || printf 'unknown')"
+if [[ -d $BOX_ROOT/.git ]]; then BOX_VERSION+="-dev"; fi
 BOX_ETC="${BOX_ETC:-/etc/box}"
 BOX_CONF="${BOX_CONF:-$BOX_ETC/box.conf}"
 BOX_STATE="${BOX_STATE:-/var/lib/box}"

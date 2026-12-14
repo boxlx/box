@@ -13,10 +13,10 @@ working:
 Then it gets out of the way, and you reshape it by asking your agent.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/boxlx/box/main/install.sh | sudo bash
+curl -fsSL https://box.ommishra.in/install.sh | sh
 ```
 
-> **Status: early (v0.1).** Tested end-to-end in CI on Ubuntu 26.04 and Debian 13, both in systemd containers and on real KVM VMs (firewall checked from outside, plus a reboot). Also tested by hand on a Debian 13 Google Cloud VM. The ISO is untested on real hardware.
+Runs on Ubuntu 24.04+ and Debian 12+. Every release is tested end-to-end in CI on Ubuntu 24.04, 26.04 and Debian 13, in systemd containers and on real KVM VMs (firewall checked from outside, plus a reboot).
 
 ## Why
 
@@ -53,16 +53,33 @@ box is that evening, written down once:
 **Any fresh Ubuntu 24.04+ / Debian 12+ machine** (VPS, VM, old PC):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/boxlx/box/main/install.sh \
-  | sudo BOX_HOSTNAME=box BOX_TAILSCALE_AUTHKEY=tskey-auth-… bash
+curl -fsSL https://box.ommishra.in/install.sh | sh -s -- --github-keys <you> --hostname box
 ```
 
-Every option is optional:
+It downloads the latest [release](https://github.com/boxlx/box/releases),
+checks it against the release's `SHA256SUMS`, unpacks it to `/opt/box` and
+runs `box apply`. It uses `sudo` when you aren't root. Every option is
+optional:
 
-- `BOX_USER`: the account to set up. It defaults to the user who ran `sudo`, or `dev`.
-- `BOX_SSH_GITHUB_USER`: imports SSH keys from `github.com/<you>.keys`.
-- `BOX_TAILSCALE_AUTHKEY`: used once to join your tailnet, and never written to disk.
-- Any setting from [`box.conf`](share/box.conf), such as `BOX_LANGS` or `BOX_MODULES`.
+- `--user NAME`: the account to set up. It defaults to you, or `dev` when run as root.
+- `--github-keys USER`: imports SSH keys from `github.com/<you>.keys`.
+- `--hostname NAME`: the hostname and Tailscale machine name.
+- `--tailscale-authkey KEY`: used once to join your tailnet, and never written to disk.
+- `--modules "postgres redis"`: opt-in modules to install.
+- `--version 0.1.0`: a specific release instead of the latest. `--no-apply`
+  installs box without running it, so you can edit `/etc/box/box.conf` first.
+- Any setting from [`box.conf`](share/box.conf) also works as an environment
+  variable, e.g. `… | BOX_LANGS="node@lts go@latest" sh`.
+
+**Read it before you run it.** The script is short, and every release is
+signed by GitHub Actions:
+
+```bash
+curl -fsSLO https://github.com/boxlx/box/releases/latest/download/install.sh
+less install.sh
+gh attestation verify install.sh --repo boxlx/box   # optional: built by this repo's CI
+sh install.sh
+```
 
 **A new VPS:** paste [`cloud-init/user-data.yaml`](cloud-init/user-data.yaml)
 as "user data" when you create the server (Hetzner, DigitalOcean, AWS, …).
@@ -80,7 +97,7 @@ sudo box add postgres       opt-in modules (box modules lists them)
 sudo box config set BOX_LANGS "node@lts go@latest rust@stable"
 sudo box apply              make the machine match /etc/box/box.conf
 sudo box snapshot "note"    restore point (sudo box snapshots to list)
-sudo box update             update box, the OS, languages and agents
+sudo box update             update box (to the latest release), the OS, languages and agents
 ```
 
 Or just ask your agent: *"add Redis and Go 1.24 to this box"*. It reads
@@ -90,7 +107,7 @@ and can be undone.
 ## How it works
 
 ```
-install.sh        clone to /opt/box, write /etc/box/box.conf, run `box apply`
+install.sh        fetch the latest release to /opt/box, write /etc/box/box.conf, run `box apply`
 bin/box           the CLI
 lib/common.sh     shared helpers (apt, users, config, modules, snapshots)
 core/NN-*.sh      the always-on setup, run in order, each idempotent

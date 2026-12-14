@@ -18,7 +18,15 @@ fail() { printf '\033[31mFAIL\033[0m %s\n' "$*" >&2; exit 1; }
 in_box() { docker exec "$name" "$@"; }
 as_dev() { docker exec "$name" runuser -u dev -- bash -lc "$1"; }
 
-cleanup() { [[ -n ${KEEP:-} ]] || docker rm -f "$name" >/dev/null 2>&1 || true; }
+# Install the way users do: from a release (built from this tree) through the
+# release's own install.sh, with BOX_RELEASES_URL pointing at a local copy.
+dist=$(mktemp -d)
+"$here/scripts/release.sh" "$dist/latest/download" >/dev/null
+
+cleanup() {
+  [[ -n ${KEEP:-} ]] || docker rm -f "$name" >/dev/null 2>&1 || true
+  rm -rf "$dist"
+}
 trap cleanup EXIT
 
 echo "--- building test image for $base"
@@ -26,17 +34,28 @@ docker build -q -t "$tag" --build-arg BASE="$base" "$here/test" >/dev/null
 docker rm -f "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" --hostname box-smoke --privileged --cgroupns=host \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock \
-  -v "$here:/src:ro" "$tag" >/dev/null
+  -v "$dist:/releases:ro" "$tag" >/dev/null
 in_box systemctl is-system-running --wait >/dev/null 2>&1 || true
 
 # Root gets an SSH key, like a fresh VPS; the installer should hand it to dev.
 in_box bash -c 'mkdir -p /root/.ssh && ssh-keygen -q -t ed25519 -N "" -f /root/.ssh/id_ed25519 && cp /root/.ssh/id_ed25519.pub /root/.ssh/authorized_keys'
 
 echo "--- installing"
+# A release whose checksum doesn't match must not be installed.
+in_box sh -c 'mkdir -p /bad/latest/download && cp /releases/latest/download/* /bad/latest/download/ &&
+  sed -i "s/^[0-9a-f]\{8\}/00000000/" /bad/latest/download/SHA256SUMS'
+if docker exec -e BOX_RELEASES_URL=file:///bad "$name" sh /bad/latest/download/install.sh --no-apply >/dev/null 2>&1; then
+  fail "install.sh accepted a release with a bad checksum"
+fi
+in_box test ! -e /opt/box || fail "a bad release left /opt/box behind"
+pass "a release with a bad checksum is refused"
+
 start=$(date +%s)
-docker exec -e BOX_LOCAL_SRC=/src -e BOX_USER=dev -e BOX_HOSTNAME=box-smoke -e GITHUB_TOKEN="${GITHUB_TOKEN:-}" \
-  "$name" bash /src/install.sh || fail "install.sh"
+docker exec -e BOX_RELEASES_URL=file:///releases -e GITHUB_TOKEN="${GITHUB_TOKEN:-}" "$name" \
+  sh /releases/latest/download/install.sh --user dev --hostname box-smoke || fail "install.sh"
 pass "install ($(($(date +%s) - start))s)"
+[[ "$(in_box box version)" == "box $(<"$here/VERSION")" ]] || fail "box version should match VERSION"
+pass "box version: $(in_box box version)"
 
 as_dev 'node --version && bun --version && python --version && gh --version >/dev/null && mise --version >/dev/null' >/dev/null || fail "languages/tools on PATH"
 pass "languages and tools on dev's PATH"

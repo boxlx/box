@@ -84,9 +84,14 @@ vm 'cloud-init status --wait' >/dev/null 2>&1 || true
 pass "VM boots and takes SSH"
 
 echo "--- installing"
-docker exec "$name" tar -C /src --exclude=.git -cf - . | vm_stdin 'rm -rf ~/box-src && mkdir ~/box-src && tar -xf - -C ~/box-src'
+# From a release built from this tree, run as a normal user: the installer
+# has to get root through sudo by itself, as it does for most people.
+dist=$(mktemp -d)
+"$here/scripts/release.sh" "$dist" >/dev/null
+tar -C "$dist" -cf - . | vm_stdin 'rm -rf ~/rel && mkdir -p ~/rel/latest/download && tar -xf - -C ~/rel/latest/download'
+rm -rf "$dist"
 start=$(date +%s)
-vm "sudo env BOX_LOCAL_SRC=\$HOME/box-src GITHUB_TOKEN='${GITHUB_TOKEN:-}' bash \$HOME/box-src/install.sh" ||
+vm "BOX_RELEASES_URL=file://\$HOME/rel GITHUB_TOKEN='${GITHUB_TOKEN:-}' sh \$HOME/rel/latest/download/install.sh" ||
   fail "install.sh"
 pass "install ($(($(date +%s) - start))s)"
 
