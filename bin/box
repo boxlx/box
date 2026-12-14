@@ -295,12 +295,52 @@ cmd_snapshots() {
 cmd_update() {
   need_root update
   if [[ -d $BOX_ROOT/.git ]]; then
-    log "updating box in $BOX_ROOT"
+    log "updating box in $BOX_ROOT (a git checkout)"
     git -C "$BOX_ROOT" pull -q --ff-only || die "couldn't fast-forward $BOX_ROOT — local changes? (customise in /etc/box instead)"
+  else
+    self_update
   fi
   # Re-exec the (possibly new) box for the rest, so we never run a script
   # that changed underneath us.
   exec "$BOX_ROOT/bin/box" _update-rest
+}
+
+# self_update — replace $BOX_ROOT with the latest release, after checking it
+# against the release's SHA256SUMS. Does nothing when already on the latest.
+self_update() {
+  local url new="$BOX_ROOT.new" latest
+  url="${BOX_RELEASES_URL:-https://github.com/boxlx/box/releases}/latest/download"
+  log "checking for a newer box release"
+  local tmp
+  tmp=$(mktemp -d)
+  if ! curl -fsSL --retry 3 -o "$tmp/box.tar.gz" "$url/box.tar.gz" ||
+    ! curl -fsSL --retry 3 -o "$tmp/SHA256SUMS" "$url/SHA256SUMS"; then
+    rm -rf "$tmp"
+    die "couldn't download the latest box release from $url"
+  fi
+  if ! (cd "$tmp" && grep -E '^[0-9a-f]{64}[ *]+box\.tar\.gz$' SHA256SUMS | sha256sum -c --status); then
+    rm -rf "$tmp"
+    die "the download doesn't match the release's SHA256SUMS, so box wasn't updated. Try again later."
+  fi
+  rm -rf "$new"
+  mkdir -p "$new"
+  tar -xzf "$tmp/box.tar.gz" -C "$new" --strip-components=1 --no-same-owner
+  rm -rf "$tmp"
+  latest=$(cat "$new/VERSION" 2>/dev/null || true)
+  if [[ ! -x $new/bin/box || -z $latest ]]; then
+    rm -rf "$new"
+    die "the latest release looks broken (no bin/box or VERSION), so box wasn't updated"
+  fi
+  if [[ $latest == "$BOX_VERSION" ]]; then
+    rm -rf "$new"
+    ok "box $BOX_VERSION is the latest release"
+    return 0
+  fi
+  rm -rf "$BOX_ROOT.old"
+  mv "$BOX_ROOT" "$BOX_ROOT.old"
+  mv "$new" "$BOX_ROOT"
+  rm -rf "$BOX_ROOT.old"
+  ok "box $BOX_VERSION → $latest"
 }
 
 cmd_update_rest() {
