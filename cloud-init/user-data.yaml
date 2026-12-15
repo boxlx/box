@@ -16,4 +16,4 @@ runcmd:
     export BOX_SSH_GITHUB_USER=         # optional: also import github.com/<you>.keys
     export BOX_TAILSCALE_AUTHKEY=       # optional: tskey-auth-… to join your tailnet
     export BOX_MODULES=                 # optional, e.g. "postgres redis"
-    curl -fsSL https://github.com/boxlx/box/releases/latest/download/install.sh | sh
+    curl -fsSL https://box.ommishra.in/install.sh | sh
